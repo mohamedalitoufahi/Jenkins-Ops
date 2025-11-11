@@ -1,0 +1,22 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mon-app-deployment
+  labels:
+    app: mon-app
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: mon-app
+  template:
+    metadata:
+      labels:
+        app: mon-app
+    spec:
+      containers:
+        - name: mon-app
+          image: votre-dockerhub/mon-app:latest # Remplacez par votre image Docker Hub
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 80

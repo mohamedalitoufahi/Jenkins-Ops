@@ -1,0 +1,62 @@
+pipeline {
+  agent any
+
+  parameters {
+    booleanParam(name: 'USE_MINIKUBE', defaultValue: true, description: 'Si true: charge l\'image dans Minikube (minikube image load). Sinon: pousse sur le registry configuré')
+    string(name: 'DOCKER_REPO', defaultValue: 'votre-dockerhub/mon-app', description: 'Repository Docker (ex: monhubuser/mon-app)')
+    string(name: 'HELM_CHART_PATH', defaultValue: 'helm/mon-app', description: 'Chemin vers le chart Helm')
+  }
+
+  environment {
+    TAG = "${env.BUILD_NUMBER ?: 'local'}"
+  }
+
+  stages {
+    stage('Checkout') { steps { checkout scm } }
+
+    stage('Install dependencies') {
+      steps { dir('app') { sh 'npm ci' } }
+    }
+
+    stage('Build Docker image') {
+      steps { sh "docker build -t ${params.DOCKER_REPO}:${TAG} app/" }
+    }
+
+    stage('Load or Push image') {
+      steps {
+        script {
+          if (params.USE_MINIKUBE.toBoolean()) {
+            echo "Using Minikube: loading image ${params.DOCKER_REPO}:${TAG} into Minikube"
+            sh "minikube image load ${params.DOCKER_REPO}:${TAG} || true"
+          } else {
+            echo "Pushing image to Docker registry: ${params.DOCKER_REPO}:${TAG}"
+            withCredentials([usernamePassword(credentialsId: 'dockerhub-creds', usernameVariable: 'DOCKER_USERNAME', passwordVariable: 'DOCKER_PASSWORD')]) {
+              sh 'echo $DOCKER_PASSWORD | docker login -u $DOCKER_USERNAME --password-stdin'
+              sh "docker push ${params.DOCKER_REPO}:${TAG}"
+            }
+          }
+        }
+      }
+    }
+
+    stage('Deploy with Helm') {
+      steps {
+        script {
+          try {
+            withCredentials([file(credentialsId: 'kubeconfig', variable: 'KUBECONFIG')]) {
+              sh "helm upgrade --install mon-app ${params.HELM_CHART_PATH} --set image.repository=${params.DOCKER_REPO} --set image.tag=${TAG} --kubeconfig $KUBECONFIG"
+            }
+          } catch (e) {
+            echo "kubeconfig credential not found — using default helm context on the agent"
+            sh "helm upgrade --install mon-app ${params.HELM_CHART_PATH} --set image.repository=${params.DOCKER_REPO} --set image.tag=${TAG}"
+          }
+        }
+      }
+    }
+  }
+
+  post {
+    success { echo "Deploy (Helm) terminé avec succès. Image: ${params.DOCKER_REPO}:${TAG}" }
+    failure { echo 'Deploy (Helm) échoué.' }
+  }
+}

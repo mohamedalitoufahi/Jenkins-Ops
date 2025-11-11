@@ -1,0 +1,15 @@
+docker run -d -p 8080:8080 -p 50000:50000 --name jenkins `
+  -v /var/run/docker.sock:/var/run/docker.sock `
+  -v jenkins_home:/var/jenkins_home `
+  jenkins/jenkins:lts
+
+cd "c:/Users/LENOVO/My Folders/Devops avec et sans helm/app"
+docker build -t votre-dockerhub/mon-app:latest .
+docker push votre-dockerhub/mon-app:latest
+
+cd "c:/Users/LENOVO/My Folders/Devops avec et sans helm"
+kubectl apply -f deployment.yaml
+kubectl apply -f service.yaml
+
+# Deploy via Helm
+helm upgrade --install mon-app helm/mon-app --set image.repository=votre-dockerhub/mon-app --set image.tag=latest

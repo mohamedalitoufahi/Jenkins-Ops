@@ -1,0 +1,12 @@
+{
+  "name": "mon-app",
+  "version": "1.0.0",
+  "description": "Minimal Node app for CI/CD demo",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.18.2"
+  }
+}

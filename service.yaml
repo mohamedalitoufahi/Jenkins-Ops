@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: mon-app-service
+  labels:
+    app: mon-app
+spec:
+  type: NodePort # Pour accès local (minikube/kind). Changez en LoadBalancer en cloud.
+  selector:
+    app: mon-app
+  ports:
+    - protocol: TCP
+      port: 80
+      targetPort: 80
+      nodePort: 30080
